@@ -4,7 +4,7 @@
 #
 # The full license is in the file LICENSE, distributed with this software.
 
-using Aqua
+using Test, Aqua, Semigroups
 
 @testset "Package quality" begin
     # The wrapper JLL must remain unloaded when native sources select a local build.

@@ -17,7 +17,6 @@ libsemigroups_julia_jll = "49785210-2e0e-5fa7-bc86-ac158b29c4ea"
 
 [compat]
 AbstractAlgebra = "0.43, 0.48, 0.49, 0.50"
-Aqua = "0.8.19"
 CxxWrap = "0.17"
 Dates = "1.10"
 FileWatching = "1.10"
@@ -31,8 +30,7 @@ julia = "1.10"
 libsemigroups_julia_jll = "0.1.4"
 
 [extras]
-Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "Test"]
+test = ["Test"]

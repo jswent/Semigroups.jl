@@ -22,6 +22,24 @@ The sources:
 
 [libsemigroups]: https://github.com/libsemigroups/libsemigroups
 
+## Running tests
+
+Run the functional test suite with:
+
+```shell
+julia --startup-file=no --project=. -e 'using Pkg; Pkg.test()'
+```
+
+Aqua quality checks run separately, in their own environment and CI job:
+
+```shell
+julia --startup-file=no --project=test/aqua -e 'using Pkg; Pkg.develop(path=pwd()); Pkg.instantiate()'
+julia --startup-file=no --project=test/aqua test/test_aqua.jl
+```
+
+Run these commands from the repository root. Both CI jobs use the same Julia
+and operating-system matrix.
+
 ## Version compatibility
 
 Starting with 0.1.2, `libsemigroups_julia_jll` declares an exact runtime

@@ -14,5 +14,6 @@ compile_commands.json
 /gh-pages/
 /local/*
 /Manifest.toml
+/test/aqua/Manifest.toml
 /src/libraryfuncdictionary.jl
 .DS_Store
