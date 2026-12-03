@@ -122,7 +122,11 @@ function load_jll_library(path)
     check_loaded_wrapper(path)
     # Once selected, let the JLL initialize its product and participate in
     # Julia's dependency/preference invalidation. Never import it for a local build.
-    @eval import libsemigroups_julia_jll
+    # Reuse the cached import when a downstream package is being precompiled:
+    # evaluating into the already-closed Setup module would otherwise fail.
+    if !isdefined(@__MODULE__, :libsemigroups_julia_jll)
+        @eval import libsemigroups_julia_jll
+    end
     actual, version = Base.invokelatest() do
         jll = libsemigroups_julia_jll
         return jll.libsemigroups_julia, string(Base.pkgversion(jll))
