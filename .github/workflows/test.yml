@@ -16,7 +16,7 @@ jobs:
     runs-on: ${{ matrix.system.os }}
     strategy:
       fail-fast: false
-      matrix:
+      matrix: &test-matrix
         julia-version: ["min", "lts", "1", "pre"]
         system: &platforms
           # TODO: test with x86
@@ -55,8 +55,10 @@ jobs:
       - name: Check registered JLL binaries
         run: julia --startup-file=no --project=. test/loader/check_jll.jl
 
-      # Run the tests
-      - uses: julia-actions/julia-runtest@v1
+      - name: Run functional tests
+        uses: julia-actions/julia-runtest@v1
+        with:
+          test_args: functional
 
       # Upload coverage
       - uses: julia-actions/julia-processcoverage@v1
@@ -66,6 +68,29 @@ jobs:
         with:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
+
+  aqua:
+    name: "Aqua: ${{ matrix.system.os }}, Julia ${{ matrix.julia-version }}"
+    runs-on: ${{ matrix.system.os }}
+    strategy:
+      fail-fast: false
+      matrix: *test-matrix
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.julia-version }}
+          arch: ${{ matrix.system.arch }}
+          project: .
+      - uses: julia-actions/cache@v3
+      - uses: julia-actions/julia-buildpkg@v1
+        with:
+          precompile: yes
+      - name: Run Aqua quality checks
+        uses: julia-actions/julia-runtest@v1
+        with:
+          test_args: aqua
+          coverage: false
 
   loader-changes:
     name: Check loader integration scope
