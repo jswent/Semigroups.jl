@@ -202,3 +202,7 @@ Base.show(::IO, ::FroidurePin)
 interface. See the [Runner documentation](../core-classes/runner.md) for
 the complete list of methods (`run!`, `run_for!`, `run_until!`,
 `finished`, `started`, `timed_out`, `dead`, etc.).
+
+```@docs
+Semigroups.run_until!(::FroidurePin, ::Any)
+```

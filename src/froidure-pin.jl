@@ -461,26 +461,22 @@ function run_for!(fp::FroidurePin, t::TimePeriod)
     return fp
 end
 
-function run_until!(f::Function, fp::FroidurePin)
-    sf = @safe_cfunction($f, Cuchar, ())
-    GC.@preserve sf LibSemigroups.run_until!(fp.cxx_obj, sf)
+function run_until!(f, fp::FroidurePin)
+    run_until!(f, fp.cxx_obj)
     return fp
 end
 
 """
-    run_until!(fp::FroidurePin, f::Function) -> FroidurePin
+    run_until!(fp::FroidurePin, f) -> FroidurePin
+    run_until!(f, fp::FroidurePin) -> FroidurePin
 
-Run the Froidure-Pin algorithm until a nullary predicate returns `true`
-or [`finished`](@ref).
+Run the Froidure-Pin algorithm until `f()` returns `true` or enumeration
+finishes. Returns `fp` for method chaining.
 
-At the end of this call `fp` is either [`finished`](@ref),
-[`dead`](@ref), or [`stopped_by_predicate`](@ref). Returns `fp` for
-method chaining.
-
-# Arguments
-- `fp::FroidurePin`: the FroidurePin instance.
-- `f::Function`: a nullary predicate (a callable taking no arguments and
-  returning `Bool`).
+Use [`current_size`](@ref) to inspect progress inside the predicate.
+Calling `length(fp)` would start a full enumeration on the same runner.
+The predicate must return a `Bool`. If it throws, the original exception
+is raised after the native call exits.
 
 Supports do-block syntax:
 
@@ -495,7 +491,11 @@ end
 - [`run_for!`](@ref)
 - [`stopped_by_predicate`](@ref)
 """
-run_until!(fp::FroidurePin, f::Function) = run_until!(f, fp)
+run_until!(fp::FroidurePin, f) = run_until!(f, fp)
+
+run_until!(::FroidurePin, ::Runner) = _two_runners_error()
+run_until!(::Runner, ::FroidurePin) = _two_runners_error()
+run_until!(::FroidurePin, ::FroidurePin) = _two_runners_error()
 
 """
     init!(fp::FroidurePin) -> FroidurePin
