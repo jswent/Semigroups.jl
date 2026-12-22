@@ -25,9 +25,9 @@ Pkg = "1.10"
 Preferences = "1"
 TOML = "1"
 Test = "1.10"
-libsemigroups_jll = "=3.6.2"
+libsemigroups_jll = "=3.6.4"
 julia = "1.10"
-libsemigroups_julia_jll = "0.1.4"
+libsemigroups_julia_jll = "0.1.5"
 
 [extras]
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
