@@ -28,9 +28,18 @@
 
 #include <chrono>
 #include <cstdint>
-#include <functional>
+#include <exception>
 
 namespace libsemigroups_julia {
+  namespace {
+    // Thrown only after the Julia callback has returned. Runner::run_until
+    // then clears its borrowed predicate and restores the non-running state.
+    struct PredicateError final : std::exception {
+      char const* what() const noexcept override {
+        return "Julia run_until! predicate failed";
+      }
+    };
+  }  // namespace
 
   void define_runner(jl::Module& m) {
     using libsemigroups::Runner;
@@ -70,16 +79,30 @@ namespace libsemigroups_julia {
       self.run_for(std::chrono::nanoseconds(ns));
     });
 
-    // run_until / run_until! - Run until a nullary predicate returns true.
-    // CxxWrap does not support std::function<bool()> as a parameter type, so we
-    // accept a SafeCFunction and convert it to a function pointer via
-    // make_function_pointer. The Julia side uses @safe_cfunction to create the
-    // SafeCFunction from a closure. A uint8_t is used instead of bool to
-    // avoid C++ bool ABI issues across platforms.
+    // Keep the original zero-argument callback for existing low-level users.
     type.method("run_until!", [](Runner& self, jlcxx::SafeCFunction func) {
       auto fp = jlcxx::make_function_pointer<uint8_t()>(func);
       self.run_until([fp]() -> bool { return fp() != 0; });
     });
+
+    // Julia roots the context for the duration of this synchronous call.
+    // The callback returns 0 to continue, 1 to stop, or 2 on failure.
+    type.method("run_until!",
+                [](Runner& self, jlcxx::SafeCFunction func, jl_value_t* ctx) {
+                  auto fp = jlcxx::make_function_pointer<uint8_t(jl_value_t*)>(
+                      func);
+                  try {
+                    self.run_until([fp, ctx]() {
+                      auto const status = fp(ctx);
+                      if (status == 2) {
+                        throw PredicateError{};
+                      }
+                      return status != 0;
+                    });
+                  } catch (PredicateError const&) {
+                    // Julia will throw the original exception from ctx.
+                  }
+                });
 
     // init - Re-initialize the runner to its default-constructed state
     type.method("init!", [](Runner& self) -> Runner& { return self.init(); });
