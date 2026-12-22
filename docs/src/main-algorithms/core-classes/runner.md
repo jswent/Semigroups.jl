@@ -16,7 +16,7 @@ Runner
 | [`report_why_we_stopped`](@ref report_why_we_stopped(::Runner)) | Report why run stopped.                                                                                       |
 | [`run!`](@ref run!(::Runner))                                   | Run until finished.                                                                                           |
 | [`run_for!`](@ref run_for!(::Runner))                           | Run for a specified amount of time.                                                                           |
-| [`run_until!`](@ref run_until!(::Runner))                       | Run until a nullary predicate returns `true` or finished.                                                     |
+| [`run_until!`](@ref run_until!(::Runner, ::Any))                | Run until a nullary predicate returns `true` or finished.                                                     |
 | [`running`](@ref running(::Runner))                             | Check if currently running.                                                                                   |
 | [`running_for`](@ref running_for(::Runner))                     | Check if the runner is currently running for a particular length of time.                                     |
 | [`running_until`](@ref running_until(::Runner))                 | Check if the runner is currently running until a nullary predicate returns true.                              |
@@ -37,7 +37,7 @@ kill!(::Runner)
 report_why_we_stopped(::Runner)
 run!(::Runner)
 run_for!(::Runner, ::TimePeriod)
-run_until!(::Runner, ::Function)
+run_until!(::Runner, ::Any)
 running(::Runner)
 running_for(::Runner)
 running_until(::Runner)

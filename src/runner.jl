@@ -98,21 +98,52 @@ function run_for!(r::Runner, t::TimePeriod)
     LibSemigroups.run_for!(r, Int64(Dates.value(ns)))
 end
 
-function run_until!(f::Function, r::Runner)
-    sf = @safe_cfunction($f, Cuchar, ())
-    GC.@preserve sf LibSemigroups.run_until!(r, sf)
+# Each native call borrows its own context, including when another runner's
+# predicate calls stopped_by_predicate(r). A thrown value can itself be nothing.
+mutable struct _RunUntilContext{F}
+    predicate::F
+    failed::Bool
+    exception::Any
+end
+
+# A static callback works on platforms without closure trampolines. No Julia
+# exception may escape through C++. See deps/src/runner.cpp for the byte codes.
+function _run_until_callback(ctx::_RunUntilContext)
+    ctx.failed && return 0x02
+    try
+        result = ctx.predicate()::Bool
+        return ctx.failed ? 0x02 : Cuchar(result)
+    catch err
+        # A nested status query may already have recorded the first failure.
+        if !ctx.failed
+            ctx.exception = err
+            ctx.failed = true
+        end
+        return 0x02
+    end
+end
+
+function run_until!(f, r::Runner)
+    ctx = _RunUntilContext(f, false, nothing)
+    callback = @safe_cfunction(_run_until_callback, Cuchar, (Any,))
+    GC.@preserve r ctx callback LibSemigroups.run_until!(r, callback, ctx)
+    ctx.failed && throw(ctx.exception)
+    return nothing
 end
 
 """
-    run_until!(r::Runner, f::Function)
+    run_until!(r::Runner, f)
+    run_until!(f, r::Runner)
 
-Run until a nullary predicate returns `true` or [`finished`](@ref).
+Run until `f()` returns `true` or the algorithm finishes. Returns `nothing`.
 
-This function runs the algorithm until the nullary predicate `f` returns `true`
-or the algorithm [`finished`](@ref). 
+The predicate must return a `Bool`. If it throws, the original exception is
+raised after the native call exits. If the first check returns `true` or
+throws, the runner does not start.
 
-# Arguments 
-- `f::Function`: a function with `0` arguments returning `true` or `false`
+The algorithm determines how often it checks the predicate. Status queries
+such as [`stopped_by_predicate`](@ref) can also call it. Inspect current
+progress only, and avoid starting another computation on the same runner.
 
 Supports do-block syntax:
 
@@ -122,8 +153,11 @@ run_until!(r) do
 end
 ```
 """
-run_until!(r::Runner, f::Function) = run_until!(f, r)
+run_until!(r::Runner, f) = run_until!(f, r)
 
+# Predicates can be callable structs, so both argument orders match two runners.
+_two_runners_error() = throw(ArgumentError("run_until! needs a runner and a predicate"))
+run_until!(::Runner, ::Runner) = _two_runners_error()
 
 """
     init!(r::Runner) -> Runner
