@@ -73,7 +73,7 @@ end
 mutable struct _StopOnSecondCall
     calls::Int
 end
-(p::_StopOnSecondCall)() = (p.calls += 1) >= 2
+(p::_StopOnSecondCall)() = (p.calls += 1) == 2
 
 ReportGuard(false) do
     function make_kb()
@@ -88,7 +88,7 @@ ReportGuard(false) do
         kb = make_kb()
         predicate = _StopOnSecondCall(0)
         @test run_until!(kb, predicate) === nothing
-        @test predicate.calls >= 2
+        @test predicate.calls == 2
         @test stopped_by_predicate(kb)
         @test !finished(kb)
 
@@ -117,8 +117,13 @@ ReportGuard(false) do
         add_rule!(p, [2, 2, 2, 2], [2])
         add_rule!(p, [1, 2, 1, 2], [1, 1])
         tc = ToddCoxeter(twosided, p)
-        @test run_until!(_StopOnSecondCall(0), tc) === nothing
+        # Todd-Coxeter polls again during cleanup. A one-shot stop must
+        # not let it mark an incomplete enumeration as finished.
+        stop = _StopOnSecondCall(0)
+        @test run_until!(stop, tc) === nothing
+        @test stop.calls == 2
         @test stopped_by_predicate(tc)
+        @test !finished(tc)
         @test number_of_classes(tc) == 27
 
         k = Kambites(twosided, p)

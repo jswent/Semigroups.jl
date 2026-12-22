@@ -99,35 +99,39 @@ function run_for!(r::Runner, t::TimePeriod)
 end
 
 # Each native call borrows its own context, including when another runner's
-# predicate calls stopped_by_predicate(r). A thrown value can itself be nothing.
+# predicate calls stopped_by_predicate(r). Status is 0 for continue, 1 for
+# stop or 2 for failure, since a thrown value can itself be nothing.
 mutable struct _RunUntilContext{F}
     predicate::F
-    failed::Bool
+    status::UInt8
     exception::Any
 end
 
 # A static callback works on platforms without closure trampolines. No Julia
 # exception may escape through C++. See deps/src/runner.cpp for the byte codes.
 function _run_until_callback(ctx::_RunUntilContext)
-    ctx.failed && return 0x02
+    ctx.status == 0x00 || return ctx.status
     try
-        result = ctx.predicate()::Bool
-        return ctx.failed ? 0x02 : Cuchar(result)
+        # Some algorithms poll again after stopping to finalize their state.
+        # Once any poll requests a stop, never call the user predicate again.
+        if ctx.predicate()::Bool && ctx.status == 0x00
+            ctx.status = 0x01
+        end
     catch err
         # A nested status query may already have recorded the first failure.
-        if !ctx.failed
+        if ctx.status != 0x02
             ctx.exception = err
-            ctx.failed = true
+            ctx.status = 0x02
         end
-        return 0x02
     end
+    return ctx.status
 end
 
 function run_until!(f, r::Runner)
-    ctx = _RunUntilContext(f, false, nothing)
+    ctx = _RunUntilContext(f, 0x00, nothing)
     callback = @safe_cfunction(_run_until_callback, Cuchar, (Any,))
     GC.@preserve r ctx callback LibSemigroups.run_until!(r, callback, ctx)
-    ctx.failed && throw(ctx.exception)
+    ctx.status == 0x02 && throw(ctx.exception)
     return nothing
 end
 
@@ -141,7 +145,8 @@ The predicate must return a `Bool`. If it throws, the original exception is
 raised after the native call exits. If the first check returns `true` or
 throws, the runner does not start.
 
-The algorithm determines how often it checks the predicate. Status queries
+The algorithm determines how often it checks the predicate. After it first
+returns `true`, the same run won't call it again. Status queries
 such as [`stopped_by_predicate`](@ref) can also call it. Inspect current
 progress only, and avoid starting another computation on the same runner.
 
