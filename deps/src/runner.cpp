@@ -22,6 +22,7 @@
 
 #include "libsemigroups_julia.hpp"
 
+#include <libsemigroups/froidure-pin-base.hpp>
 #include <libsemigroups/runner.hpp>
 
 #include <jlcxx/functions.hpp>
@@ -87,22 +88,33 @@ namespace libsemigroups_julia {
 
     // Julia roots the context for the duration of this synchronous call.
     // The callback returns 0 to continue, 1 to stop, or 2 on failure.
-    type.method("run_until!",
-                [](Runner& self, jlcxx::SafeCFunction func, jl_value_t* ctx) {
-                  auto fp = jlcxx::make_function_pointer<uint8_t(jl_value_t*)>(
-                      func);
-                  try {
-                    self.run_until([fp, ctx]() {
-                      auto const status = fp(ctx);
-                      if (status == 2) {
-                        throw PredicateError{};
-                      }
-                      return status != 0;
-                    });
-                  } catch (PredicateError const&) {
-                    // Julia will throw the original exception from ctx.
-                  }
-                });
+    type.method(
+        "run_until!",
+        [](Runner& self, jlcxx::SafeCFunction func, jl_value_t* ctx) {
+          auto fp = jlcxx::make_function_pointer<uint8_t(jl_value_t*)>(func);
+          try {
+            self.run_until([fp, ctx, &self]() {
+              auto const status = fp(ctx);
+              if (status == 2) {
+                // FroidurePin defers growing both Cayley graphs until
+                // the end of a batch. Let it finish that bookkeeping
+                // before delivering the pending error on the next poll.
+                auto const* pin
+                    = dynamic_cast<libsemigroups::FroidurePinBase const*>(
+                        &self);
+                if (pin
+                    && pin->current_right_cayley_graph().number_of_nodes()
+                           < pin->current_size()) {
+                  return true;
+                }
+                throw PredicateError{};
+              }
+              return status != 0;
+            });
+          } catch (PredicateError const&) {
+            // Julia will throw the original exception from ctx.
+          }
+        });
 
     // init - Re-initialize the runner to its default-constructed state
     type.method("init!", [](Runner& self) -> Runner& { return self.init(); });

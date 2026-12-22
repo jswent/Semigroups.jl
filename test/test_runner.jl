@@ -172,6 +172,34 @@ ReportGuard(false) do
         @test caught === nothing
     end
 
+    @testset "FroidurePin failure while adding a batch of elements" begin
+        # A cycle, a transposition and a rank-three map generate T_4.
+        fp = FroidurePin(Transf([2, 3, 4, 1]), Transf([2, 1, 3, 4]), Transf([1, 2, 3, 3]))
+        failure = ArgumentError("predicate failed within a batch")
+        caught = try
+            run_until!(fp) do
+                current_size(fp) >= 13 && throw(failure)
+                false
+            end
+        catch err
+            err
+        end
+        @test caught === failure
+        @test !stopped_by_predicate(fp)
+        @test !running(fp)
+        n = current_size(fp)
+        left = number_of_nodes(current_left_cayley_graph(fp))
+        right = number_of_nodes(current_right_cayley_graph(fp))
+        @test left == right == n
+        # Only resume if both graphs have room for all known elements.
+        if left == right == n
+            run!(fp)
+            @test length(fp) == 4^4
+            @test number_of_nodes(left_cayley_graph(fp)) == 4^4
+            @test number_of_nodes(right_cayley_graph(fp)) == 4^4
+        end
+    end
+
     @testset "run_until! identifies the predicate by runner" begin
         outer = make_fp()
         inner = make_kb()
