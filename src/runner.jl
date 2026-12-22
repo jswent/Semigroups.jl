@@ -132,6 +132,8 @@ function run_until!(f, r::Runner)
     callback = @safe_cfunction(_run_until_callback, Cuchar, (Any,))
     GC.@preserve r ctx callback LibSemigroups.run_until!(r, callback, ctx)
     ctx.status == 0x02 && throw(ctx.exception)
+    # FroidurePin can only recognize completion once run_impl has exited.
+    r isa LibSemigroups.FroidurePinBase && finished(r)
     return nothing
 end
 

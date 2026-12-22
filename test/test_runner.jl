@@ -102,8 +102,9 @@ ReportGuard(false) do
         @test stopped_by_predicate(fp)
         @test !finished(fp)
         @test run_until!(() -> false, fp) === fp
-        @test finished(fp)
+        # finished(fp) can update the state, so check the reason first.
         @test !stopped_by_predicate(fp)
+        @test finished(fp)
         @test length(fp) == 6
         @test run_until!(fp, () -> error("already finished")) === fp
 
