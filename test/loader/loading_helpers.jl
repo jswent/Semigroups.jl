@@ -128,5 +128,12 @@ end
 function check_local(library)
     return check_selected(library) * """
         @test Semigroups._libsemigroups_julia_source() == "dev/local"
+        # Exercise the callback pointer in the child process, including when
+        # the bindings were precompiled against an earlier native build.
+        fp = FroidurePin(Transf([2, 1, 3]), Transf([2, 3, 1]))
+        let limit = current_size(fp) + 1
+            @test run_until!(fp, () -> current_size(fp) >= limit) === fp
+            @test stopped_by_predicate(fp)
+        end
         """
 end
